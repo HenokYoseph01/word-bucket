@@ -5,6 +5,7 @@ import '../../providers/word_provider.dart';
 import 'bucket_screen.dart';
 import 'settings_screen.dart';
 import 'statistics_screen.dart';
+import 'today_screen.dart';
 
 class AppShellScreen extends ConsumerStatefulWidget {
   const AppShellScreen({super.key});
@@ -14,14 +15,14 @@ class AppShellScreen extends ConsumerStatefulWidget {
 }
 
 class _AppShellScreenState extends ConsumerState<AppShellScreen> {
-  static const _bucketIndex = 1;
+  static const _homeIndex = 0;
   late final PageController _pageController;
-  int _selectedIndex = _bucketIndex;
+  int _selectedIndex = _homeIndex;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: _bucketIndex);
+    _pageController = PageController(initialPage: _homeIndex);
   }
 
   @override
@@ -30,30 +31,27 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
     super.dispose();
   }
 
-  Future<void> _selectPage(int index) async {
+  void _selectPage(int index) {
     if (index == _selectedIndex) return;
-    if (index == 0) ref.invalidate(reviewStatisticsProvider);
-    await _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 420),
-      curve: Curves.easeOutCubic,
-    );
+    // A tab tap selects a destination rather than scrolling through other tabs.
+    // onPageChanged keeps selection and refresh behavior shared with swipes.
+    _pageController.jumpToPage(index);
   }
 
   void _onPageChanged(int index) {
     if (_selectedIndex == index) return;
     setState(() => _selectedIndex = index);
-    if (index == 0) ref.invalidate(reviewStatisticsProvider);
+    if (index == 2) ref.invalidate(reviewStatisticsProvider);
   }
 
   void _returnHome() {
-    _selectPage(_bucketIndex);
+    _selectPage(_homeIndex);
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _selectedIndex == _bucketIndex,
+      canPop: _selectedIndex == _homeIndex,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _returnHome();
       },
@@ -62,32 +60,159 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
           controller: _pageController,
           onPageChanged: _onPageChanged,
           physics: const BouncingScrollPhysics(),
-          children: const [
-            StatisticsScreen(),
-            BucketScreen(),
-            SettingsScreen(),
+          children: [
+            TodayScreen(
+              onOpenBucket: () => _selectPage(1),
+              onOpenSettings: () => _selectPage(3),
+            ),
+            const BucketScreen(),
+            const StatisticsScreen(),
+            const SettingsScreen(),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: _selectPage,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.insights_outlined),
-              selectedIcon: Icon(Icons.insights_rounded),
-              label: 'Progress',
+        bottomNavigationBar: _JournalNavigation(
+          selected: _selectedIndex,
+          onSelect: _selectPage,
+        ),
+      ),
+    );
+  }
+}
+
+class _JournalNavigation extends StatelessWidget {
+  const _JournalNavigation({required this.selected, required this.onSelect});
+  final int selected;
+  final ValueChanged<int> onSelect;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    const labels = ['Today', 'Bucket', 'Progress', 'Settings'];
+    const icons = [
+      Icons.auto_stories_outlined,
+      Icons.bookmarks_outlined,
+      Icons.insights_outlined,
+      Icons.tune_outlined,
+    ];
+    final radius = BorderRadius.circular(30);
+    final reducedMotion = MediaQuery.disableAnimationsOf(context);
+    return SafeArea(
+      top: false,
+      minimum: EdgeInsets.fromLTRB(
+        12,
+        8,
+        12,
+        MediaQuery.viewPaddingOf(context).bottom + 24,
+      ),
+      child: Align(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [
+                BoxShadow(
+                  color: colors.shadow.withValues(
+                    alpha: colors.brightness == Brightness.dark ? 0.22 : 0.09,
+                  ),
+                  blurRadius: 24,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Home',
+            child: Material(
+              color: colors.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < labels.length; i++)
+                      Expanded(
+                        flex: selected == i ? 2 : 1,
+                        child: Semantics(
+                          label: labels[i],
+                          button: true,
+                          selected: selected == i,
+                          onTap: () => onSelect(i),
+                          excludeSemantics: true,
+                          child: Tooltip(
+                            message: labels[i],
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                              ),
+                              child: AnimatedContainer(
+                                duration: reducedMotion
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                decoration: BoxDecoration(
+                                  color: selected == i
+                                      ? colors.primaryContainer
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(24),
+                                  onTap: () => onSelect(i),
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 52,
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 10,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            icons[i],
+                                            size: 24,
+                                            color: selected == i
+                                                ? colors.onPrimaryContainer
+                                                : colors.onSurfaceVariant,
+                                          ),
+                                          if (selected == i) ...[
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: Text(
+                                                labels[i],
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .labelMedium
+                                                    ?.copyWith(
+                                                      color: colors
+                                                          .onPrimaryContainer,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.tune_outlined),
-              selectedIcon: Icon(Icons.tune_rounded),
-              label: 'Settings',
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -7,6 +7,7 @@ import '../../data/database/database.dart';
 import '../../data/models/word_model.dart';
 import '../../providers/word_provider.dart';
 import 'part_of_speech_badge.dart';
+import 'journal_widgets.dart';
 
 class DefinitionSheet extends ConsumerStatefulWidget {
   const DefinitionSheet({super.key});
@@ -17,6 +18,7 @@ class DefinitionSheet extends ConsumerStatefulWidget {
 
 class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
   bool _isSaving = false;
+  String? _saveError;
 
   @override
   Widget build(BuildContext context) {
@@ -41,8 +43,15 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
           ),
         ),
         const SizedBox(height: 20),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: JournalLabel('Wordbucket · dictionary'),
+        ),
+        const SizedBox(height: 14),
         AnimatedSwitcher(
-          duration: const Duration(milliseconds: 280),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 260),
           child: lookup.isLoading
               ? _buildLoading(context, lookup.isRetrying)
               : lookup.error != null
@@ -67,17 +76,37 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
         ),
         child: lookup.result == null
             ? SingleChildScrollView(child: sheetContent)
-            : SizedBox(
-                height: math.min(mediaQuery.size.height * 0.84, 720),
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: math.max(
+                    120,
+                    math.min(
+                      mediaQuery.size.height * 0.78,
+                      mediaQuery.size.height - safeBottom - 80,
+                    ),
+                  ),
+                ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(child: SingleChildScrollView(child: sheetContent)),
+                    Flexible(child: SingleChildScrollView(child: sheetContent)),
                     const SizedBox(height: 10),
                     Divider(
                       height: 1,
                       color: Theme.of(context).colorScheme.outlineVariant,
                     ),
                     const SizedBox(height: 12),
+                    if (_saveError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          _saveError!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          semanticsLabel: _saveError,
+                        ),
+                      ),
                     _buildDefinitionActions(context, lookup),
                   ],
                 ),
@@ -93,24 +122,11 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
       child: Center(
         child: Column(
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              child: const Padding(
-                padding: EdgeInsets.all(18),
-                child: CircularProgressIndicator(strokeWidth: 3),
-              ),
-            ),
+            const DictionaryLoadingMark(),
             const SizedBox(height: 20),
             Text(
-              isRetrying ? 'Rebucketifying…' : 'Bucketifying…',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              isRetrying ? 'Turning another page…' : 'Finding the right words…',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 6),
             Text(
@@ -138,7 +154,7 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
           height: 54,
           decoration: BoxDecoration(
             color: colors.errorContainer,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(5),
           ),
           child: Icon(Icons.search_off_rounded, color: colors.onErrorContainer),
         ),
@@ -194,16 +210,6 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: colors.primary,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(Icons.menu_book_rounded, color: colors.onPrimary),
-            ),
-            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,7 +217,8 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
                   Text(
                     word.word,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 36,
                       letterSpacing: -0.5,
                     ),
                   ),
@@ -220,6 +227,7 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
                     Text(
                       word.phonetic!,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontFamily: 'sans-serif',
                         color: colors.onSurfaceVariant,
                       ),
                     ),
@@ -308,7 +316,7 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(5),
               border: Border.all(color: colors.outlineVariant),
             ),
             child: Column(
@@ -340,7 +348,7 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: colors.secondaryContainer.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(5),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,50 +392,59 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
         ),
       );
     }
-    return Row(
+    return Column(
       key: ValueKey('save-${lookup.result?.definition}'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: OutlinedButton(
-            onPressed: _isSaving ? null : () => Navigator.pop(context),
-            child: const Text('Not now'),
+        FilledButton.icon(
+          onPressed: _isSaving ? null : _saveWord,
+          icon: _isSaving
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Theme.of(context).colorScheme.onPrimary,
+                  ),
+                )
+              : const Icon(Icons.bookmark_add_outlined),
+          label: Text(
+            _isSaving
+                ? 'Saving…'
+                : lookup.existingWord != null
+                ? 'Add this meaning'
+                : 'Save to Bucket',
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 2,
-          child: FilledButton.icon(
-            onPressed: _isSaving ? null : _saveWord,
-            icon: _isSaving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.bookmark_add_rounded),
-            label: Text(
-              _isSaving
-                  ? 'Saving…'
-                  : lookup.existingWord != null
-                  ? 'Add this meaning'
-                  : 'Save to Bucket',
-            ),
-          ),
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Back to reading'),
         ),
       ],
     );
   }
 
   Future<void> _saveWord() async {
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
     try {
       final saved = await ref
           .read(wordNotifierProvider.notifier)
           .saveCurrentWord();
-      if (mounted && saved != null) Navigator.pop(context, saved.word);
+      if (mounted && saved != null) {
+        ref.invalidate(dueWordsProvider);
+        ref.invalidate(reviewStatisticsProvider);
+        Navigator.pop(context, saved.word);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _saveError = 'Could not save this word. Please try again.',
+        );
+      }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -488,7 +505,7 @@ class _MeaningChoice extends StatelessWidget {
           ? colors.primaryContainer.withValues(alpha: 0.65)
           : colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(5),
         side: BorderSide(
           color: selected ? colors.primary : colors.outlineVariant,
           width: selected ? 2 : 1,

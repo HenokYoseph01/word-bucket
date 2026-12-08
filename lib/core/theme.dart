@@ -369,7 +369,26 @@ ThemeData _buildTheme(Brightness brightness, AppPalette palette) {
     colorScheme: scheme,
     useMaterial3: true,
     scaffoldBackgroundColor: paper,
-    fontFamily: 'sans-serif',
+    fontFamily: 'HankenGrotesk',
+    textTheme: _editorialTextTheme(brightness),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+        textStyle: const TextStyle(
+          fontFamily: 'HankenGrotesk',
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        side: BorderSide(color: scheme.outline),
+      ),
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -378,7 +397,7 @@ ThemeData _buildTheme(Brightness brightness, AppPalette palette) {
       elevation: 0,
       color: raisedSurface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(5),
         side: BorderSide(color: scheme.outlineVariant),
       ),
     ),
@@ -386,11 +405,11 @@ ThemeData _buildTheme(Brightness brightness, AppPalette palette) {
       filled: true,
       fillColor: raisedSurface,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: scheme.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: scheme.outlineVariant),
       ),
     ),
@@ -443,5 +462,29 @@ ThemeData _buildTheme(Brightness brightness, AppPalette palette) {
       actionTextColor: scheme.primary,
       disabledActionTextColor: scheme.onSurfaceVariant,
     ),
+  );
+}
+
+TextTheme _editorialTextTheme(Brightness brightness) {
+  final base =
+      (brightness == Brightness.dark
+              ? Typography.material2021().white
+              : Typography.material2021().black)
+          .apply(fontFamily: 'HankenGrotesk');
+  TextStyle? heading(TextStyle? style) => style?.copyWith(
+    fontFamily: 'Fraunces',
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.6,
+  );
+  return base.copyWith(
+    displayLarge: heading(base.displayLarge),
+    displayMedium: heading(base.displayMedium),
+    displaySmall: heading(base.displaySmall),
+    headlineLarge: heading(base.headlineLarge),
+    headlineMedium: heading(base.headlineMedium),
+    headlineSmall: heading(base.headlineSmall),
+    titleLarge: heading(base.titleLarge),
+    bodyLarge: base.bodyLarge?.copyWith(height: 1.5),
+    bodyMedium: base.bodyMedium?.copyWith(height: 1.45),
   );
 }

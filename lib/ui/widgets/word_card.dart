@@ -47,57 +47,79 @@ class _WordCardState extends State<WordCard>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(
-                      widget.word.word,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.word.word,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        if (widget.word.phonetic?.trim().isNotEmpty ==
+                            true) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            widget.word.phonetic!,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontFamily: 'sans-serif',
+                                  color: colors.onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-                  if (widget.word.phonetic != null)
-                    Text(
-                      widget.word.phonetic!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  const SizedBox(width: 6),
-                  if (widget.onDeleteWord != null)
+                  const SizedBox(width: 16),
+                  if (widget.onDeleteWord != null) ...[
                     IconButton(
                       tooltip: 'Remove ${widget.word.word}',
-                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       onPressed: widget.onDeleteWord,
                       icon: Icon(
                         Icons.delete_outline_rounded,
                         color: colors.error,
                       ),
                     ),
-                  AnimatedRotation(
-                    turns: _expanded ? .5 : 0,
-                    duration: const Duration(milliseconds: 220),
-                    child: const Icon(Icons.keyboard_arrow_down_rounded),
+                    const SizedBox(width: 12),
+                  ],
+                  IconButton(
+                    tooltip: _expanded
+                        ? 'Hide definitions'
+                        : 'Show definitions',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () => setState(() => _expanded = !_expanded),
+                    icon: AnimatedRotation(
+                      turns: _expanded ? .5 : 0,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      child: const Icon(Icons.keyboard_arrow_down_rounded),
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Row(
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Icon(
-                    Icons.bookmarks_rounded,
-                    size: 17,
-                    color: colors.tertiary,
-                  ),
-                  const SizedBox(width: 6),
                   Text(
                     '$count saved ${count == 1 ? 'meaning' : 'meanings'}',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const Spacer(),
                   Text(
                     _expanded ? 'Hide definitions' : 'Show definitions',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
@@ -108,7 +130,9 @@ class _WordCardState extends State<WordCard>
                 ],
               ),
               AnimatedSize(
-                duration: const Duration(milliseconds: 260),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 260),
                 curve: Curves.easeInOutCubic,
                 child: _expanded
                     ? Padding(
@@ -175,7 +199,7 @@ class _WordCardState extends State<WordCard>
         padding: const EdgeInsets.only(right: 22),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.error,
-          borderRadius: BorderRadius.circular(17),
+          borderRadius: BorderRadius.circular(5),
         ),
         child: Icon(
           Icons.delete_outline_rounded,
@@ -211,16 +235,18 @@ class _WordCardState extends State<WordCard>
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(17),
+        borderRadius: BorderRadius.circular(5),
         border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               PartOfSpeechBadge(label: partOfSpeech),
-              const Spacer(),
               Text(
                 'Saved ${_date(savedAt)}',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(

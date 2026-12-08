@@ -6,15 +6,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/database/database.dart';
 import '../../data/database/word_dao.dart';
-import '../../data/models/review_group.dart';
 import '../../providers/word_provider.dart';
-import 'review_screen.dart';
 import 'walkthrough_screen.dart';
 import '../widgets/definition_sheet.dart';
 import '../widgets/word_card.dart';
+import '../widgets/journal_widgets.dart';
 
 class BucketScreen extends ConsumerStatefulWidget {
-  const BucketScreen({super.key});
+  const BucketScreen({this.lookupOnly = false, this.initialWord, super.key});
+
+  final bool lookupOnly;
+  final String? initialWord;
 
   @override
   ConsumerState<BucketScreen> createState() => _BucketScreenState();
@@ -32,6 +34,12 @@ class _BucketScreenState extends ConsumerState<BucketScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ref.read(wordNotifierProvider.notifier).syncHomeWidget();
+    if (widget.initialWord != null) {
+      _controller.text = widget.initialWord!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _lookUpWord();
+      });
+    }
   }
 
   @override
@@ -78,9 +86,13 @@ class _BucketScreenState extends ConsumerState<BucketScreen>
       builder: (context) => const DefinitionSheet(),
     );
 
+    if (!mounted) return;
     ref.read(wordNotifierProvider.notifier).clear();
-    if (!mounted || savedWord == null) return;
-
+    if (savedWord == null) return;
+    if (widget.lookupOnly) {
+      Navigator.pop(context, savedWord);
+      return;
+    }
     _controller.clear();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('“$savedWord” saved to your bucket.')),
@@ -114,104 +126,109 @@ class _BucketScreenState extends ConsumerState<BucketScreen>
     await _lookUpWord();
   }
 
+  Future<void> _openLookup() async {
+    final saved = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const BucketScreen(lookupOnly: true)),
+    );
+    if (!mounted || saved == null) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('“$saved” saved to your bucket.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final wordsAsync = ref.watch(savedWordsProvider);
-    final words = wordsAsync.valueOrNull ?? const <SavedWord>[];
     final meanings = ref.watch(savedMeaningsProvider).valueOrNull;
-    final dueWordsAsync = ref.watch(dueWordsProvider);
-    final statistics = ref.watch(reviewStatisticsProvider).valueOrNull;
-    final autocompleteOpen =
-        _suggestions.isNotEmpty && MediaQuery.viewInsetsOf(context).bottom > 0;
-
+    final theme = Theme.of(context);
     return Scaffold(
+      appBar: widget.lookupOnly
+          ? AppBar(title: const Text('Look up a word'))
+          : null,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(words.length),
-              const SizedBox(height: 20),
-              _buildSearchField(),
-              if (_suggestions.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                _buildSuggestions(),
-              ],
-              if (!autocompleteOpen &&
-                  dueWordsAsync.valueOrNull?.isNotEmpty == true) ...[
+              if (!widget.lookupOnly) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const JournalLabel('Your personal word collection'),
+                          const SizedBox(height: 6),
+                          Text('Bucket', style: theme.textTheme.headlineLarge),
+                        ],
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'Look up a word',
+                      onPressed: _openLookup,
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _controller,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    hintText: 'Find a saved word or meaning',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                ),
                 const SizedBox(height: 12),
-                _buildReviewBanner(dueWordsAsync.valueOrNull!),
-              ],
-              if (!autocompleteOpen &&
-                  statistics != null &&
-                  dueWordsAsync.valueOrNull?.isEmpty == true) ...[
+                Text(
+                  '${wordsAsync.valueOrNull?.length ?? 0} saved words · a growing vocabulary',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ] else ...[
+                const JournalLabel('Follow your curiosity'),
                 const SizedBox(height: 12),
-                _buildProgressStrip(statistics),
+                _buildSearchField(),
+                if (_suggestions.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  _buildSuggestions(),
+                ],
               ],
               const SizedBox(height: 16),
-              Expanded(child: _buildSavedWords(wordsAsync, meanings)),
+              Expanded(
+                child: widget.lookupOnly
+                    ? ListView(
+                        children: [
+                          const SizedBox(height: 24),
+                          Icon(
+                            Icons.menu_book_outlined,
+                            size: 48,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            'A meaning, then back to reading.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Type a word or paste one you copied. New lookups need an internet connection; saved meanings stay in your bucket.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          TextButton(
+                            onPressed: _openWalkthrough,
+                            child: const Text('Discover the ways to Bucketify'),
+                          ),
+                        ],
+                      )
+                    : _buildSavedWords(wordsAsync, meanings),
+              ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader(int wordCount) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Icon(Icons.auto_stories_rounded, color: colors.onPrimary),
-        ),
-        const SizedBox(width: 13),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'WordBucket',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              Text(
-                'Your personal reading companion',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        IconButton(
-          tooltip: 'How to use WordBucket',
-          onPressed: _openWalkthrough,
-          icon: const Icon(Icons.help_outline_rounded),
-        ),
-        const SizedBox(width: 4),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(
-            color: colors.secondaryContainer,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Text(
-            '$wordCount',
-            style: TextStyle(
-              color: colors.onSecondaryContainer,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -219,60 +236,6 @@ class _BucketScreenState extends ConsumerState<BucketScreen>
     Navigator.of(
       context,
     ).push<void>(MaterialPageRoute(builder: (_) => const WalkthroughScreen()));
-  }
-
-  Widget _buildProgressStrip(ReviewStatistics statistics) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Theme.of(
-          context,
-        ).colorScheme.primaryContainer.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.local_fire_department_rounded, size: 20),
-          const SizedBox(width: 8),
-          Text('${statistics.currentStreak} day streak'),
-          const Spacer(),
-          Text(
-            '${statistics.totalReviews} reviews',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReviewBanner(List<SavedMeaning> dueWords) {
-    return Card(
-      color: Theme.of(context).colorScheme.tertiaryContainer,
-      child: ListTile(
-        leading: const Icon(Icons.school_rounded),
-        title: Text(
-          '${dueWords.length} ${dueWords.length == 1 ? 'meaning is' : 'meanings are'} due',
-        ),
-        subtitle: const Text('Practice your due words now'),
-        trailing: const Icon(Icons.arrow_forward_rounded),
-        onTap: () => _openReviewQueue(dueWords),
-      ),
-    );
-  }
-
-  Future<void> _openReviewQueue(List<SavedMeaning> words) async {
-    final groups = await buildReviewGroups(ref.read(databaseProvider), words);
-    if (!mounted || groups.isEmpty) return;
-    final message = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => ReviewScreen(groups: groups)),
-    );
-    ref.invalidate(dueWordsProvider);
-    ref.invalidate(savedWordsProvider);
-    ref.invalidate(reviewStatisticsProvider);
-    if (!mounted || message == null) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _buildSearchField() {
@@ -376,11 +339,28 @@ class _BucketScreenState extends ConsumerState<BucketScreen>
         error: (error, stackTrace) => _ScrollableMessage(
           child: Text('Database error: $error', textAlign: TextAlign.center),
         ),
-        data: (words) {
+        data: (allWords) {
+          final query = _controller.text.trim().toLowerCase();
+          final words = allWords
+              .where(
+                (word) =>
+                    word.word.toLowerCase().contains(query) ||
+                    (meanings ?? const <SavedMeaning>[]).any(
+                      (meaning) =>
+                          meaning.word == word.word &&
+                          meaning.definition.toLowerCase().contains(query),
+                    ),
+              )
+              .toList();
+          if (words.isEmpty && allWords.isNotEmpty) {
+            return const _ScrollableMessage(
+              child: Text('No saved words match your search.'),
+            );
+          }
           if (words.isEmpty) {
             return const _ScrollableMessage(
               child: Text(
-                'Your bucket is empty.\nLook up a word and save it to get started.\n\nPull down to refresh.',
+                'A place for words worth keeping.\nTap + to look up your first word.',
                 textAlign: TextAlign.center,
               ),
             );
