@@ -8,6 +8,8 @@ import '../../data/models/word_model.dart';
 import '../../providers/word_provider.dart';
 import 'part_of_speech_badge.dart';
 import 'journal_widgets.dart';
+import '../../data/database/reading_dao.dart';
+import '../../providers/reading_provider.dart';
 
 class DefinitionSheet extends ConsumerStatefulWidget {
   const DefinitionSheet({super.key});
@@ -379,6 +381,39 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
 
   Widget _buildDefinitionActions(BuildContext context, LookupState lookup) {
     final selectedSavedMeaning = lookup.selectedSavedMeaning;
+    final session = ref.watch(activeReadingSessionProvider).valueOrNull;
+    final capturing = session?.isRunning == true;
+    final encounters = session == null
+        ? const <WordEncounter>[]
+        : (ref.watch(sessionEncountersProvider(session.id)).valueOrNull ??
+              const <WordEncounter>[]);
+    final alreadyCaptured = encounters.any(
+      (row) =>
+          row.word == lookup.result?.word &&
+          row.definition == lookup.result?.definition,
+    );
+    if (selectedSavedMeaning != null && capturing && !alreadyCaptured) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Already in your bucket. Keep this encounter with “${session!.title}”.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _isSaving ? null : _saveWord,
+            icon: const Icon(Icons.bookmark_add_outlined),
+            label: Text(_isSaving ? 'Saving…' : 'Add to this session'),
+          ),
+          TextButton(
+            onPressed: _isSaving ? null : () => Navigator.pop(context),
+            child: const Text('Back to reading'),
+          ),
+        ],
+      );
+    }
     if (selectedSavedMeaning != null) {
       return SizedBox(
         key: ValueKey('saved-${selectedSavedMeaning.id}'),
@@ -387,7 +422,9 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
           onPressed: () => Navigator.pop(context),
           icon: const Icon(Icons.check_rounded),
           label: Text(
-            'Already saved · ${_formatSavedDate(selectedSavedMeaning.savedAt)}',
+            alreadyCaptured
+                ? 'Already in this session'
+                : 'Already saved · ${_formatSavedDate(selectedSavedMeaning.savedAt)}',
           ),
         ),
       );
@@ -397,6 +434,15 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (capturing)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Also linked to “${session!.title}”.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+
         FilledButton.icon(
           onPressed: _isSaving ? null : _saveWord,
           icon: _isSaving
@@ -438,6 +484,11 @@ class _DefinitionSheetState extends ConsumerState<DefinitionSheet> {
         ref.invalidate(dueWordsProvider);
         ref.invalidate(reviewStatisticsProvider);
         Navigator.pop(context, saved.word);
+      } else if (mounted) {
+        setState(
+          () => _saveError =
+              'This session is no longer running. Resume it to add this encounter.',
+        );
       }
     } catch (_) {
       if (mounted) {

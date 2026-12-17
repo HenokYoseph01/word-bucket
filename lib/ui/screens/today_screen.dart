@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/review_group.dart';
 import '../../providers/word_provider.dart';
 import '../widgets/journal_widgets.dart';
+import '../widgets/reading_session_card.dart';
+import '../../providers/reading_provider.dart';
 import 'bucket_screen.dart';
 import 'review_screen.dart';
 import 'walkthrough_screen.dart';
@@ -37,6 +39,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
+    refreshReadingSessions(ref);
     ref.invalidate(savedWordsProvider);
     ref.invalidate(savedMeaningsProvider);
     ref.invalidate(dueWordsProvider);
@@ -146,38 +149,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen>
             ],
           ),
           const SizedBox(height: 28),
-          JournalPaper(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: JournalLabel('A little curiosity, collected'),
-                    ),
-                    Icon(Icons.bookmark, color: colors.primary, size: 32),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Every word opens\na little more.',
-                  style: theme.textTheme.headlineMedium,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Meet an unfamiliar word? Find its meaning, keep it close, then return to your reading.',
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                FilledButton.icon(
-                  onPressed: _lookup,
-                  icon: const Icon(Icons.search),
-                  label: const Text('Look up a word'),
-                ),
-              ],
-            ),
+          const ReadingSessionCard(),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _lookup,
+            icon: const Icon(Icons.search),
+            label: const Text('Look up a word'),
           ),
           const SizedBox(height: 34),
           JournalLabel(

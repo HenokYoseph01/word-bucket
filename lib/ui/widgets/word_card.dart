@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'word_encounter_history.dart';
 
 import '../../data/database/database.dart';
 import '../../data/models/word_model.dart';
@@ -155,6 +156,7 @@ class _WordCardState extends State<WordCard>
                       )
                     : const SizedBox(width: double.infinity),
               ),
+              if (_expanded) WordEncounterHistory(word: widget.word.word),
               if (widget.onSave != null && _expanded) ...[
                 const SizedBox(height: 16),
                 SizedBox(

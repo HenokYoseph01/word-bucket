@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../models/word_model.dart';
 import 'database.dart';
+import 'reading_dao.dart';
 
 class DeletedWordSnapshot {
   const DeletedWordSnapshot({required this.word, required this.meanings});
@@ -43,6 +44,8 @@ extension WordDao on AppDatabase {
         ),
         mode: InsertMode.insertOrIgnore,
       );
+      await reconnectSessionEncounters(model.word, model.definition);
+      await captureSessionEncounter(model);
     });
   }
 
@@ -129,6 +132,7 @@ extension WordDao on AppDatabase {
         await into(
           savedMeanings,
         ).insert(meaning, mode: InsertMode.insertOrIgnore);
+        await reconnectSessionEncounters(meaning.word, meaning.definition);
       }
     });
   }

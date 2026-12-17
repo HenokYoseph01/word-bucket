@@ -43,6 +43,19 @@ Definitions are retrieved from [Free Dictionary API](https://dictionaryapi.dev/)
 - Automatically rotate the featured word while the app is active.
 - View a saved word's learning history and progress.
 
+### Read elsewhere with a focus session
+
+- Start a session from Today or the Read tab for a physical book or another reading app.
+- Give it an optional title/source and a 10, 25, 45, or custom 1–720 minute goal.
+- Pause, resume, or finish whenever you like. Reaching the goal does not stop the timer.
+- Running sessions continue while WordBucket is in the background or closed. Timing is reconstructed from persisted timestamps; only explicit pauses are excluded.
+- Words saved while the timer is running are immediately stored in the bucket and linked to the session, including captures through Bucketify, sharing, Quick Settings, and Reading Companion.
+- For an already-saved meaning, choose **Add to this session** to record the encounter without duplicating the vocabulary entry. Repeating that capture within the same session does not duplicate the encounter.
+- Review completed sessions and their collected words from Read. Expand a bucket word to see its reading encounters.
+- Removing a word from the bucket retains its captured meaning in session history; undo reconnects it to the restored vocabulary entry.
+
+Sessions and encounters are local, require no account, and work offline. New dictionary lookups still require an internet connection. This stage provides a timer for reading elsewhere; an in-app text reader is planned separately. Settings is accessible from the controls on Today and Read.
+
 ### Review and remember
 
 - Practice words that are due for review.
@@ -182,7 +195,7 @@ flutter analyze
 flutter test
 ```
 
-The current test suite covers core widget behavior, theme behavior, and definition retry handling. Android integrations should additionally be tested on a physical device because selected-text actions, notifications, Quick Settings, and home-screen widgets depend on the host launcher and Android version.
+The current test suite covers core widget behavior, theme behavior, definition retry handling, session timing and recovery, database migrations, and session-linked capture. Android integrations should additionally be tested on a physical device because selected-text actions, notifications, Quick Settings, and home-screen widgets depend on the host launcher and Android version.
 
 Useful manual checks include:
 
@@ -235,7 +248,7 @@ Publishing the checksum lets downloaders verify that their APK is byte-for-byte 
 
 ## Data and privacy
 
-- Saved words, review attempts, and learning progress are stored locally on the device.
+- Saved words, review attempts, learning progress, reading sessions, and captured word encounters are stored locally on the device.
 - Appearance and reminder preferences are stored locally.
 - Word lookup and autocomplete text are sent to the configured public dictionary services.
 - Quick Bucketify reads the clipboard only when the user explicitly taps the tile; it is not intended to monitor the clipboard continuously.

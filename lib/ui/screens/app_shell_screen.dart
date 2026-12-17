@@ -6,6 +6,7 @@ import 'bucket_screen.dart';
 import 'settings_screen.dart';
 import 'statistics_screen.dart';
 import 'today_screen.dart';
+import 'read_screen.dart';
 
 class AppShellScreen extends ConsumerStatefulWidget {
   const AppShellScreen({super.key});
@@ -41,7 +42,7 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
   void _onPageChanged(int index) {
     if (_selectedIndex == index) return;
     setState(() => _selectedIndex = index);
-    if (index == 2) ref.invalidate(reviewStatisticsProvider);
+    if (index == 3) ref.invalidate(reviewStatisticsProvider);
   }
 
   void _returnHome() {
@@ -62,12 +63,14 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
           physics: const BouncingScrollPhysics(),
           children: [
             TodayScreen(
-              onOpenBucket: () => _selectPage(1),
-              onOpenSettings: () => _selectPage(3),
+              onOpenBucket: () => _selectPage(2),
+              onOpenSettings: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              ),
             ),
+            const ReadScreen(),
             const BucketScreen(),
             const StatisticsScreen(),
-            const SettingsScreen(),
           ],
         ),
         bottomNavigationBar: _JournalNavigation(
@@ -86,12 +89,12 @@ class _JournalNavigation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    const labels = ['Today', 'Bucket', 'Progress', 'Settings'];
+    const labels = ['Today', 'Read', 'Bucket', 'Progress'];
     const icons = [
       Icons.auto_stories_outlined,
+      Icons.menu_book_outlined,
       Icons.bookmarks_outlined,
       Icons.insights_outlined,
-      Icons.tune_outlined,
     ];
     final radius = BorderRadius.circular(30);
     final reducedMotion = MediaQuery.disableAnimationsOf(context);

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/database/database.dart';
 import '../data/database/word_dao.dart';
+import '../data/database/reading_dao.dart';
 import '../data/models/word_model.dart';
 import '../data/services/dictionary_service.dart';
 import '../data/services/home_widget_service.dart';
@@ -472,7 +473,15 @@ class WordNotifier extends StateNotifier<LookupState> {
   Future<WordModel?> saveCurrentWord() async {
     final result = state.result;
     if (result == null) return null;
-    if (state.selectedSavedMeaning != null) return null;
+    if (state.selectedSavedMeaning != null) {
+      final captured = await _database.captureSessionEncounter(
+        result,
+        meaningId: state.selectedSavedMeaning!.id,
+      );
+      if (!captured) return null;
+      state = const LookupState();
+      return result;
+    }
 
     await _database.saveMeaning(result);
     await _homeWidget.syncFromDatabase(_database, preferredWord: result.word);
